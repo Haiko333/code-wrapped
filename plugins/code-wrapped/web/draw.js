@@ -46,10 +46,25 @@ function countUp(value, p) {
   return p >= 1 ? value : value * easeOut(p);
 }
 
+// Splits a token wider than maxW by characters, so a long URL cannot overflow the bubble.
+function hardWrap(ctx, word, maxW) {
+  const parts = [];
+  let cur = '';
+  for (const ch of word) {
+    if (cur && ctx.measureText(cur + ch).width > maxW) {
+      parts.push(cur);
+      cur = ch;
+    } else cur += ch;
+  }
+  return cur ? [...parts, cur] : parts;
+}
+
 function wrapLines(ctx, text, maxW) {
   const lines = [];
   let cur = '';
-  for (const word of String(text).split(/\s+/).filter(Boolean)) {
+  const words = String(text).split(/\s+/).filter(Boolean)
+    .flatMap((w) => (ctx.measureText(w).width > maxW ? hardWrap(ctx, w, maxW) : [w]));
+  for (const word of words) {
     const next = cur ? `${cur} ${word}` : word;
     if (cur && ctx.measureText(next).width > maxW) {
       lines.push(cur);

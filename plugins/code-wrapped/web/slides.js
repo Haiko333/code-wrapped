@@ -25,6 +25,16 @@ const counted = (s, value, format) => ({ hero: format(s.count(value)), heroFinal
 
 const topN = (s, list) => list.slice(0, s.format === 'post' ? 4 : 5);
 
+// "N agents · top skill X · top MCP Y", each part only when present; '' when none.
+function toolsExtra(s) {
+  const { stats, fmt } = s;
+  return [
+    stats.agents > 0 && label(s, 'label.agents', { n: fmt.int(stats.agents) }),
+    stats.skills?.[0] && label(s, 'label.topSkill', { name: clip(stats.skills[0].name) }),
+    stats.mcpServers?.[0] && label(s, 'label.topMcp', { name: clip(stats.mcpServers[0].name) }),
+  ].filter(Boolean).join(' · ');
+}
+
 Object.assign(SLIDE_DRAW, {
   intro(s) {
     const { stats, fmt } = s;
@@ -73,7 +83,13 @@ Object.assign(SLIDE_DRAW, {
   tools(s) {
     const { fmt } = s;
     const list = s.stats.tools;
-    chartSlide(s, { kicker: label(s, 'slide.tools'), ...counted(s, list[0].count, fmt.int), unit: toolLabel(list[0].name) }, (area) =>
-      drawBars(s, topN(s, list).map((x) => ({ name: toolLabel(x.name), value: x.count, text: fmt.big(x.count) })), area));
+    const extra = toolsExtra(s);
+    chartSlide(s, { kicker: label(s, 'slide.tools'), ...counted(s, list[0].count, fmt.int), unit: toolLabel(list[0].name) }, (area) => {
+      const px = Math.round(s.L.unitPx * 0.7);
+      const barsH = extra ? area.h - px * 1.6 : area.h;
+      const items = list.slice(0, s.format === 'post' && extra ? 3 : topN(s, list).length);
+      drawBars(s, items.map((x) => ({ name: toolLabel(x.name), value: x.count, text: fmt.big(x.count) })), { y: area.y, h: barsH });
+      if (extra) textLine(s, extra, area.y + area.h - px * 1.1, px, { font: CAP_FONT });
+    });
   },
 });
