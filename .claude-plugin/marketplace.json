@@ -1,0 +1,11 @@
+{
+  "name": "claude-wrapped",
+  "owner": { "name": "Haiko333" },
+  "plugins": [
+    {
+      "name": "claude-wrapped",
+      "source": "./plugins/claude-wrapped",
+      "description": "Your year in Claude Code as animated stories, with PNG and video export (fr/en)"
+    }
+  ]
+}
