@@ -1,0 +1,116 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import readline from 'node:readline';
+
+const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
+const SLASH_RE = /^<command-name>\/?([^<\s]+)<\/command-name>/;
+const MCP_RE = /^mcp__(.+?)__/;
+
+function* walk(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) yield* walk(p);
+    else if (e.name.endsWith('.jsonl')) yield p;
+  }
+}
+
+async function* lines(file) {
+  const rl = readline.createInterface({ input: fs.createReadStream(file), crlfDelay: Infinity });
+  for await (const line of rl) {
+    if (!line) continue;
+    try { yield JSON.parse(line); } catch { /* truncated or corrupt line: skip */ }
+  }
+}
+
+const num = (v) => (Number.isFinite(v) ? v : 0);
+const union = (a, b) => [...new Set([...a, ...b])];
+
+function usageRecord(o, file) {
+  const m = o.message;
+  const u = m.usage;
+  const blocks = Array.isArray(m.content) ? m.content : [];
+  const uses = blocks.filter((b) => b?.type === 'tool_use');
+  const tools = uses.map((b) => b.name).filter(Boolean);
+  const mcpName = tools.map((t) => MCP_RE.exec(t)?.[1]).find(Boolean) ?? null;
+  const skillTool = uses.find((b) => b.name === 'Skill')?.input?.skill;
+  return {
+    kind: 'usage',
+    ts: new Date(o.timestamp),
+    sessionId: o.sessionId,
+    cwd: o.cwd ?? null,
+    branch: o.gitBranch ?? null,
+    model: m.model ?? null,
+    input: num(u.input_tokens),
+    output: num(u.output_tokens),
+    cacheWrite: num(u.cache_creation_input_tokens),
+    cacheRead: num(u.cache_read_input_tokens),
+    thinking: num(u.output_tokens_details?.thinking_tokens),
+    tools,
+    files: uses.filter((b) => EDIT_TOOLS.has(b.name) && b.input?.file_path).map((b) => b.input.file_path),
+    skill: o.attributionSkill ?? skillTool ?? null,
+    mcpServer: o.attributionMcpServer ?? mcpName,
+    isSidechain: !!o.isSidechain,
+  };
+}
+
+function mergeUsage(a, b) {
+  return {
+    ...a,
+    ts: b.ts < a.ts ? b.ts : a.ts,
+    branch: a.branch ?? b.branch,
+    cwd: a.cwd ?? b.cwd,
+    input: Math.max(a.input, b.input),
+    output: Math.max(a.output, b.output),
+    cacheWrite: Math.max(a.cacheWrite, b.cacheWrite),
+    cacheRead: Math.max(a.cacheRead, b.cacheRead),
+    thinking: Math.max(a.thinking, b.thinking),
+    tools: union(a.tools, b.tools),
+    files: union(a.files, b.files),
+    skill: a.skill ?? b.skill,
+    mcpServer: a.mcpServer ?? b.mcpServer,
+    isSidechain: a.isSidechain && b.isSidechain,
+  };
+}
+
+function promptRecord(o) {
+  const c = o.message?.content;
+  const text = typeof c === 'string' ? c
+    : Array.isArray(c) ? c.filter((b) => b?.type === 'text').map((b) => b.text).join('\n') : '';
+  const t = text.trim();
+  if (!t) return null;
+  const slash = SLASH_RE.exec(t)?.[1] ?? null;
+  if (!slash && t.startsWith('<')) return null;
+  return { kind: 'prompt', ts: new Date(o.timestamp), sessionId: o.sessionId, text: t, slash };
+}
+
+export async function readRecords(projectsDir, { from, to }) {
+  const usage = new Map();
+  const prompts = new Map();
+  const costs = new Map();
+
+  for (const file of walk(projectsDir)) {
+    for await (const o of lines(file)) {
+      if (o.type === 'assistant' && o.message?.usage) {
+        const key = o.message.id && o.requestId ? `${o.message.id}:${o.requestId}` : `${file}:${o.uuid}`;
+        const rec = usageRecord(o, file);
+        usage.set(key, usage.has(key) ? mergeUsage(usage.get(key), rec) : rec);
+      } else if (o.type === 'user') {
+        if (o.isMeta || o.isSidechain || o.toolUseResult || !o.uuid || prompts.has(o.uuid)) continue;
+        const rec = promptRecord(o);
+        if (rec) prompts.set(o.uuid, rec);
+      } else if (o.type === 'cost-state' && o.sessionId && Number.isFinite(o.totalCostUSD)) {
+        const prev = costs.get(o.sessionId);
+        if (!prev || o.totalCostUSD > prev.usd) {
+          costs.set(o.sessionId, {
+            kind: 'cost', sessionId: o.sessionId, ts: new Date(o.startTime), usd: o.totalCostUSD,
+            linesAdded: num(o.totalLinesAdded), linesRemoved: num(o.totalLinesRemoved),
+          });
+        }
+      }
+    }
+  }
+
+  return [...usage.values(), ...prompts.values(), ...costs.values()]
+    .filter((r) => r.ts >= from && r.ts <= to) // NaN dates compare false: dropped
+    .sort((a, b) => a.ts - b.ts);
+}
