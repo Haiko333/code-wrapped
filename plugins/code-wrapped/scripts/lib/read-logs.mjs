@@ -101,7 +101,8 @@ export async function readRecords(projectsDir, win) {
   for (const file of walk(projectsDir)) {
     if (isStale(file, win.from)) continue;
     for await (const o of lines(file)) {
-      if (o.type === 'assistant' && o.message?.usage) {
+      // '<synthetic>' = Claude Code's own placeholder replies (errors, "No response requested."), not API calls
+      if (o.type === 'assistant' && o.message?.usage && o.message.model !== '<synthetic>') {
         const key = o.message.id && o.requestId ? `${o.message.id}:${o.requestId}` : `${file}:${o.uuid}`;
         const rec = usageRecord(o, file);
         usage.set(key, usage.has(key) ? mergeUsage(usage.get(key), rec) : rec);
