@@ -18,8 +18,9 @@ function parseArgs(argv) {
     const a = argv[i];
     if (!a.startsWith('--')) { opts.positional.push(a); continue; }
     if (!(a in FLAGS)) fail({ error: 'bad-arg', arg: a });
-    opts[a.slice(2)] = FLAGS[a] ? argv[++i] : true;
-    if (FLAGS[a] && opts[a.slice(2)] === undefined) fail({ error: 'bad-arg', arg: a });
+    const value = FLAGS[a] ? argv[++i] : true;
+    if (value === undefined || (FLAGS[a] && value.startsWith('--'))) fail({ error: 'bad-arg', arg: a });
+    opts[a.slice(2)] = value;
   }
   if (opts.lang !== undefined && !['fr', 'en'].includes(opts.lang)) fail({ error: 'bad-arg', arg: `--lang ${opts.lang}` });
   return opts;
@@ -46,7 +47,7 @@ async function buildStats(year, lang, demo) {
 
 async function runStats(opts) {
   const arg = opts.positional[1];
-  if (arg !== undefined && !/^\d{4}$/.test(arg)) fail({ error: 'bad-year' });
+  if (arg !== undefined && !(/^\d{4}$/.test(arg) && arg >= 2000 && arg <= 2100)) fail({ error: 'bad-year' });
   const year = arg === undefined ? new Date().getFullYear() : Number(arg);
   const lang = opts.lang ?? 'en';
   const stats = await buildStats(year, lang, opts.demo);

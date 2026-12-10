@@ -41,12 +41,14 @@ export function mergeCaptions(stats, captions, lang) {
   };
 }
 
-export function renderPage(stats, captions, { lang = 'en' } = {}) {
+export function renderPage(stats, captions, opts = {}) {
+  const lang = opts.lang === 'fr' ? 'fr' : 'en';
+  const year = Number.isInteger(+stats.year) ? Math.min(2100, Math.max(2000, Math.trunc(+stats.year))) : new Date().getFullYear();
   const data = { stats, captions: mergeCaptions(stats, captions, lang), labels: labelsFor(lang), slides: visibleSlides(stats) };
   const json = JSON.stringify(data).replace(/</g, '\\u003c'); // no </script in the page
   const parts = {
     __LANG__: lang,
-    __TITLE__: labelsFor(lang)['page.title'].replace('{year}', stats.year),
+    __TITLE__: labelsFor(lang)['page.title'].replace('{year}', year),
     '/*__FONTS__*/': fontCss(),
     '/*__DATA__*/': `window.WRAPPED = ${json};\n`,
     '/*__SCRIPTS__*/': scriptsJs(),

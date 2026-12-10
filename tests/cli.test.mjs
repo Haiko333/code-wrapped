@@ -66,3 +66,22 @@ test('bad year and unknown flags are rejected', () => {
   assert.deepEqual(JSON.parse(a.stdout), { error: 'bad-arg', arg: '--nope' });
   assert.equal(JSON.parse(run(['stats', '2026', '--lang', 'de']).stdout).error, 'bad-arg');
 });
+
+test('flag values starting with -- and out-of-range years are rejected', () => {
+  assert.deepEqual(JSON.parse(run(['stats', '2026', '--out', '--demo']).stdout), { error: 'bad-arg', arg: '--out' });
+  assert.deepEqual(JSON.parse(run(['stats', '2026', '--lang']).stdout), { error: 'bad-arg', arg: '--lang' });
+  for (const y of ['1999', '2101']) assert.deepEqual(JSON.parse(run(['stats', y]).stdout), { error: 'bad-year' });
+});
+
+test('render uses a real captions.json and reports no-stats', () => {
+  const out = path.join(tmp(), 'o');
+  run(['stats', '2026', '--demo', '--out', out]);
+  fs.writeFileSync(path.join(out, 'captions.json'), JSON.stringify({ slides: { tokens: 'hello tokens' }, persona: { name: 'N', description: 'D' } }));
+  assert.equal(run(['render', out]).status, 0);
+  const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+  assert.match(html, /hello tokens/);
+  assert.match(html, /"persona":\{"name":"N","description":"D"\}/);
+  const empty = run(['render', tmp()]);
+  assert.equal(empty.status, 1);
+  assert.equal(JSON.parse(empty.stdout).error, 'no-stats');
+});
