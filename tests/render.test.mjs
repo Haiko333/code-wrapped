@@ -128,3 +128,10 @@ test('render sanitises lang and year', () => {
   assert.match(html, /<html lang="en">/);
   assert.match(html, /<title>Claude Code Wrapped 2100<\/title>/);
 });
+
+test('web scripts are inlined in dependency order', () => {
+  const html = renderPage(demoStats(2026, 'en'), null, { lang: 'en' });
+  const at = ['var PALETTES', 'function drawSlide', "Object.assign(SLIDE_DRAW, {\n  intro", 'function drawRecapCell', 'function startPlayer'].map((m) => html.indexOf(m));
+  assert.ok(at.every((i) => i > 0), String(at));
+  assert.deepEqual([...at].sort((a, b) => a - b), at);
+});

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { defaultCaption, personaText, visibleSlides, labelsFor } from './i18n.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SCRIPTS = ['draw.js', 'slides.js', 'player.js', 'export.js']; // missing files are skipped
+const SCRIPTS = ['palettes.js', 'draw.js', 'slides.js', 'slides-2.js', 'player.js', 'export.js']; // missing files are skipped
 const FONTS = [
   ['Archivo Black', 400, 'archivo-black-latin-400-normal.woff2'],
   ['Figtree', 400, 'figtree-latin-400-normal.woff2'],
