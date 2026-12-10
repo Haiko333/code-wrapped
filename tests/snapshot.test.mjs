@@ -55,8 +55,18 @@ test('loadSnapshot returns null for missing or invalid file', () => {
   assert.equal(loadSnapshot(dir, 2026), null);
   fs.writeFileSync(path.join(dir, '2026.json'), '{nope');
   assert.equal(loadSnapshot(dir, 2026), null);
-  fs.writeFileSync(path.join(dir, '2026.json'), JSON.stringify({ schema: 2 }));
+  fs.writeFileSync(path.join(dir, '2026.json'), JSON.stringify({ schema: 0 }));
   assert.equal(loadSnapshot(dir, 2026), null);
+});
+
+test('loads newer schemas tolerantly and refuses to overwrite them without force', () => {
+  const dir = tmp();
+  const file = path.join(dir, '2026.json');
+  fs.writeFileSync(file, JSON.stringify({ schema: 2, tokens: { total: 1 } }));
+  assert.equal(loadSnapshot(dir, 2026).schema, 2);
+  assert.deepEqual(saveSnapshot(dir, demoStats(2026, 'en')), { saved: false, reason: 'newer-schema' });
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).schema, 2);
+  assert.deepEqual(saveSnapshot(dir, demoStats(2026, 'en'), { force: true }), { saved: true });
 });
 
 test('compare computes ratios and skips null or zero previous', () => {

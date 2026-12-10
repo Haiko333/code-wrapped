@@ -3,7 +3,10 @@ import path from 'node:path';
 import readline from 'node:readline';
 
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
-const SLASH_RE = /^<command-name>\/?([^<\s]+)<\/command-name>/;
+// Slash commands, skills and plugin commands all carry <command-name>/x</command-name>, not always first.
+const SLASH_RE = /<command-name>\/?([^<\s]+)<\/command-name>/;
+const ARGS_RE = /<command-args>([\s\S]*?)<\/command-args>/;
+const INTERRUPTED = '[Request interrupted';
 const MCP_RE = /^mcp__(.+?)__/;
 
 function* walk(dir) {
@@ -78,28 +81,37 @@ function promptRecord(o) {
   const text = typeof c === 'string' ? c
     : Array.isArray(c) ? c.filter((b) => b?.type === 'text').map((b) => b.text).join('\n') : '';
   const t = text.trim();
-  if (!t) return null;
+  if (!t || t.startsWith(INTERRUPTED)) return null;
   const slash = SLASH_RE.exec(t)?.[1] ?? null;
   if (!slash && t.startsWith('<')) return null;
-  return { kind: 'prompt', ts: new Date(o.timestamp), sessionId: o.sessionId, text: t, slash };
+  // a slash prompt keeps only its arguments, so command boilerplate never feeds favWord
+  const body = slash ? (ARGS_RE.exec(t)?.[1] ?? '').trim() : t;
+  return { kind: 'prompt', ts: new Date(o.timestamp), sessionId: o.sessionId, text: body, slash };
 }
 
-export async function readRecords(projectsDir, { from, to }) {
+const inWindow = (ts, { from, to }) => ts >= from && ts <= to; // NaN dates compare false: dropped
+// A file last written before the window only holds older lines; a file gone since the walk is skipped.
+const isStale = (file, from) => !(fs.statSync(file, { throwIfNoEntry: false })?.mtime >= from);
+
+export async function readRecords(projectsDir, win) {
   const usage = new Map();
   const prompts = new Map();
   const costs = new Map();
 
   for (const file of walk(projectsDir)) {
+    if (isStale(file, win.from)) continue;
     for await (const o of lines(file)) {
       if (o.type === 'assistant' && o.message?.usage) {
         const key = o.message.id && o.requestId ? `${o.message.id}:${o.requestId}` : `${file}:${o.uuid}`;
         const rec = usageRecord(o, file);
         usage.set(key, usage.has(key) ? mergeUsage(usage.get(key), rec) : rec);
       } else if (o.type === 'user') {
-        if (o.isMeta || o.isSidechain || o.toolUseResult || !o.uuid || prompts.has(o.uuid)) continue;
+        if (o.isMeta || o.isSidechain || o.isCompactSummary || o.toolUseResult || !o.uuid || prompts.has(o.uuid)) continue;
         const rec = promptRecord(o);
-        if (rec) prompts.set(o.uuid, rec);
+        if (rec && inWindow(rec.ts, win)) prompts.set(o.uuid, rec);
       } else if (o.type === 'cost-state' && o.sessionId && Number.isFinite(o.totalCostUSD)) {
+        // Cost and lines are cumulative per session, dated by session start: minimums, never split across years.
+        if (!inWindow(new Date(o.startTime), win)) continue;
         const prev = costs.get(o.sessionId);
         if (!prev || o.totalCostUSD > prev.usd) {
           costs.set(o.sessionId, {
@@ -112,6 +124,6 @@ export async function readRecords(projectsDir, { from, to }) {
   }
 
   return [...usage.values(), ...prompts.values(), ...costs.values()]
-    .filter((r) => r.ts >= from && r.ts <= to) // NaN dates compare false: dropped
+    .filter((r) => inWindow(r.ts, win))
     .sort((a, b) => a.ts - b.ts);
 }

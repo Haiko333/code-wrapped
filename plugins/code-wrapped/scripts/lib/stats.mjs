@@ -57,8 +57,19 @@ function favWord(prompts) {
   return best;
 }
 
+// Session -> launch directory = cwd of its earliest usage record, so a mid-session `cd` stays in one project.
+function launchDirs(usage) {
+  const first = new Map();
+  for (const r of usage) {
+    const cur = first.get(r.sessionId);
+    if (r.cwd && (!cur || r.ts < cur.ts)) first.set(r.sessionId, r);
+  }
+  return new Map([...first].map(([id, r]) => [id, r.cwd]));
+}
+
 function accumulate(usage) {
   const acc = {
+    launch: launchDirs(usage),
     tokens: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0, thinking: 0, total: 0 },
     byHour: Array(24).fill(0), byWeekday: Array(7).fill(0), heatmap: {},
     sessions: new Set(), files: new Set(), projects: new Map(), models: new Map(),
@@ -81,12 +92,12 @@ function addUsage(acc, r) {
   acc.sessions.add(r.sessionId);
   r.files.forEach((f) => acc.files.add(f));
   if (r.model) bump(acc.models, r.model, t);
-  if (r.cwd) {
-    const name = path.basename(r.cwd);
-    const p = acc.projects.get(name) ?? { name, tokens: 0, sessions: new Set() };
+  const dir = acc.launch.get(r.sessionId);
+  if (dir) {
+    const p = acc.projects.get(dir) ?? { dir, tokens: 0, sessions: new Set() };
     p.tokens += t;
     p.sessions.add(r.sessionId);
-    acc.projects.set(name, p);
+    acc.projects.set(dir, p);
   }
   const servers = new Set(r.tools.map((n) => MCP_RE.exec(n)?.[1]).filter(Boolean));
   if (r.mcpServer) servers.add(r.mcpServer);
@@ -105,6 +116,8 @@ function coverageOf(days, year) {
   return { from, to, days: dayNum(to) - dayNum(from) + 1, partial: from > `${year}-01-${pad(PARTIAL_AFTER_DAY)}` };
 }
 
+// Cost and lines come from per-session cost-state totals: minimums (not every session writes one),
+// attributed to the year the session started.
 function costAndLines(costs, sessions) {
   if (!costs.length) return { cost: null, lines: null };
   const sum = (k) => costs.reduce((a, c) => a + c[k], 0);
@@ -121,9 +134,17 @@ function promptStats(prompts) {
   return { count: prompts.length, topSlash: topCounts(slash), favWord: favWord(prompts) };
 }
 
+// basename, or "parent/basename" when two launch dirs share a basename
+function projectNamer(dirs) {
+  const counts = new Map();
+  dirs.forEach((d) => bump(counts, path.basename(d)));
+  return (d) => (counts.get(path.basename(d)) > 1 ? `${path.basename(path.dirname(d))}/${path.basename(d)}` : path.basename(d));
+}
+
 function topProjects(projects) {
+  const name = projectNamer([...projects.keys()]);
   return [...projects.values()]
-    .map((p) => ({ name: p.name, tokens: p.tokens, sessions: p.sessions.size }))
+    .map((p) => ({ name: name(p.dir), tokens: p.tokens, sessions: p.sessions.size }))
     .sort((a, b) => b.tokens - a.tokens)
     .slice(0, TOP_PROJECTS);
 }

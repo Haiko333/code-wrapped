@@ -130,3 +130,16 @@ test('cost sessionsCovered ignores cost sessions without usage', () => {
   const s = computeStats([u(L(2026, 2, 1)), c('s1'), c('ghost')], OPTS);
   assert.deepEqual(s.cost, { usd: 2, sessionsCovered: 1, sessionsTotal: 1 });
 });
+
+test('attributes each session to its launch dir and disambiguates same-named dirs', () => {
+  const recs = [
+    u(L(2026, 2, 1, 10), { sessionId: 'a', cwd: '/w/OnlyTime/api', input: 100 }),
+    u(L(2026, 2, 1, 11), { sessionId: 'a', cwd: '/w/OnlyTime/api/sub', input: 100 }), // `cd` mid-session
+    u(L(2026, 2, 1, 9), { sessionId: 'b', cwd: '/w/Other/api', input: 50 }),
+    u(L(2026, 2, 1, 9), { sessionId: 'c', cwd: '/w/alpha', input: 10 }),
+  ];
+  const s = computeStats([...recs].reverse(), OPTS); // order must not matter
+  assert.deepEqual(s.projects.map((x) => x.name), ['OnlyTime/api', 'Other/api', 'alpha']);
+  assert.equal(s.projects[0].tokens, 2 * (100 + 2 + 3 + 4)); // both records, subdir included
+  assert.equal(s.projects[0].sessions, 1);
+});

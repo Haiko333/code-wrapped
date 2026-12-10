@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readRecords } from '../plugins/code-wrapped/scripts/lib/read-logs.mjs';
@@ -63,4 +65,33 @@ test('derives skill from attribution or Skill tool input', () => {
   const m2 = usage.find((r) => r.sessionId === 's2');
   assert.equal(m2.skill, 'brainstorm');
   assert.equal(m1.skill, null);
+});
+
+const writeLog = (lines, mtime) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wrapped-logs-'));
+  const file = path.join(root, 'p', 's.jsonl');
+  fs.mkdirSync(path.dirname(file));
+  fs.writeFileSync(file, lines.map((l) => JSON.stringify(l)).join('\n'));
+  if (mtime) fs.utimesSync(file, mtime, mtime);
+  return root;
+};
+const user = (uuid, content, extra = {}) => ({ type: 'user', uuid, sessionId: 'x', timestamp: '2026-04-01T10:00:00.000Z', message: { role: 'user', content }, ...extra });
+
+test('filters compact summaries, interruptions and slash boilerplate', async () => {
+  const root = writeLog([
+    user('c1', 'This session is being continued from a previous conversation, refactor everything', { isCompactSummary: true }),
+    user('i1', [{ type: 'text', text: '[Request interrupted by user for tool use]' }]),
+    user('k1', '<command-message>design is running…</command-message>\n<command-name>/design</command-name>\n<command-args>landing page hero</command-args>'),
+    user('k2', '<command-message>clear</command-message>\n<command-name>/clear</command-name>\n<command-args></command-args>'),
+    user('n1', 'normal prompt'),
+  ]);
+  const prompts = (await readRecords(root, win)).filter((r) => r.kind === 'prompt');
+  assert.deepEqual(prompts.map((p) => [p.slash, p.text]), [['design', 'landing page hero'], ['clear', ''], [null, 'normal prompt']]);
+});
+
+test('skips files last written before the window and out-of-window prompts and costs', async () => {
+  const old = [user('o1', 'old prompt', { timestamp: '2025-05-01T10:00:00.000Z' })];
+  assert.deepEqual(await readRecords(writeLog([user('o2', 'in window')], new Date(2025, 5, 1)), win), []);
+  const root = writeLog([...old, { type: 'cost-state', sessionId: 'x', totalCostUSD: 3, startTime: Date.UTC(2025, 4, 1) }, user('n2', 'kept')]);
+  assert.deepEqual((await readRecords(root, win)).map((r) => r.text), ['kept']);
 });
