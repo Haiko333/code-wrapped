@@ -85,3 +85,12 @@ test('render uses a real captions.json and reports no-stats', () => {
   assert.equal(empty.status, 1);
   assert.equal(JSON.parse(empty.stdout).error, 'no-stats');
 });
+
+test('demo without --out writes to <year>-demo', () => {
+  const cfg = tmp();
+  const s = run(['stats', '2026', '--demo'], cfg);
+  assert.equal(s.status, 0, s.stderr);
+  assert.equal(JSON.parse(s.stdout).out, path.join(cfg, 'wrapped', '2026-demo'));
+  assert.ok(fs.existsSync(path.join(cfg, 'wrapped', '2026-demo', 'stats.json')));
+  assert.ok(!fs.existsSync(path.join(cfg, 'wrapped', '2026')));
+});

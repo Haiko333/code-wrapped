@@ -53,7 +53,7 @@ async function runStats(opts) {
   const stats = await buildStats(year, lang, opts.demo);
   if (opts.json) return print(stats);
 
-  const out = path.resolve(opts.out ?? outDir(year));
+  const out = path.resolve(opts.out ?? outDir(opts.demo ? `${year}-demo` : year));
   fs.mkdirSync(out, { recursive: true });
   const statsPath = path.join(out, 'stats.json');
   writeAtomic(statsPath, JSON.stringify(stats, null, 2));

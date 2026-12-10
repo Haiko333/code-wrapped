@@ -18,6 +18,7 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/wrapped.mjs" stats $ARGUMENTS --lang <fr
 
 - Command not found / Node missing: say Node 18 or newer is required, then stop.
 - `"error": "no-usage"`: say there is no Claude Code usage for that year, suggest `--demo`, then stop.
+- Any other `"error"` (`bad-arg`, `bad-year`, `no-stats`): tell the user what went wrong and the accepted arguments (`[year]` as four digits, `--lang fr|en`, `--out DIR`, `--demo`, `--force`), then stop.
 - Otherwise the JSON output gives `out`, `statsPath`, `captionsPath`, `summary`, `coverage` and `snapshot`.
 
 ## 2. Write the captions
@@ -47,6 +48,6 @@ It prints `{ "page": "<path>/index.html" }`.
 ## 4. Reply
 
 - Give the headline numbers from `summary` (tokens, sessions, active days, streak, top model, persona) and the page path.
-- If `coverage.partial` is true: explain that Claude Code deletes old logs after `cleanupPeriodDays` (30 days by default) so earlier months are missing, and **offer** to set it to 400 in `~/.claude/settings.json`. Change it only after a yes, keeping all other keys.
+- If `coverage.partial` is true: explain that Claude Code deletes old logs after `cleanupPeriodDays` (30 days by default) so earlier months are missing, and **offer** to set it to 400 in the Claude config dir's `settings.json` (`$CLAUDE_CONFIG_DIR` or `~/.claude`). Change it only after a yes, keeping all other keys.
 - If `snapshot.saved` is false (and the reason is not `demo`): explain that a fresh run covering less than the saved snapshot does not overwrite it, and that `--force` does.
 - Open the page with `xdg-open` (Linux, only if `$DISPLAY` or `$WAYLAND_DISPLAY` is set), `open` (macOS) or `start` (Windows). With no display, just give the path.

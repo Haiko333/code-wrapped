@@ -35,7 +35,7 @@ Claude writes the captions in the language of your session, then prints the head
 |---|---|
 | `[year]` | Year to cover (default: the current year) |
 | `--lang fr\|en` | Force the language (default: the language of the session) |
-| `--demo` | Fictional data; nothing is saved to your snapshot |
+| `--demo` | Fictional data; no snapshot is saved, and the page goes to `~/.claude/wrapped/<year>-demo/` so your real page is never overwritten |
 | `--force` | Overwrite the saved yearly snapshot even if the new run covers less |
 | `--out DIR` | Output folder (default `~/.claude/wrapped/<year>/`) |
 | `--json` | Print the stats as JSON only (script-level option) |
