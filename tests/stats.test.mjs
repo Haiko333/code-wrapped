@@ -111,3 +111,22 @@ test('counts slash commands and does not mutate input', () => {
   assert.deepEqual(s.prompts.topSlash, [{ name: 'x', count: 2 }]);
   assert.deepEqual(recs, copy);
 });
+
+test('returns empty stats for no records', () => {
+  const s = computeStats([], OPTS);
+  assert.equal(s.coverage, null);
+  assert.equal(s.streak.days, 0);
+  assert.equal(s.sessions, 0);
+  assert.equal(s.persona, 'balanced');
+});
+
+test('partial boundary: Jan 7 not partial, Jan 8 partial', () => {
+  assert.equal(computeStats([u(L(2026, 1, 7))], OPTS).coverage.partial, false);
+  assert.equal(computeStats([u(L(2026, 1, 8))], OPTS).coverage.partial, true);
+});
+
+test('cost sessionsCovered ignores cost sessions without usage', () => {
+  const c = (id) => ({ kind: 'cost', sessionId: id, ts: new Date(L(2026, 2, 1)), usd: 1, linesAdded: 0, linesRemoved: 0 });
+  const s = computeStats([u(L(2026, 2, 1)), c('s1'), c('ghost')], OPTS);
+  assert.deepEqual(s.cost, { usd: 2, sessionsCovered: 1, sessionsTotal: 1 });
+});

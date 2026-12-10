@@ -10,7 +10,7 @@ const FAV_WORD_MIN_LEN = 5;
 const MCP_RE = /^mcp__(.+?)__/;
 const WORD_RE = /\p{L}+/gu;
 const STOPWORDS = new Set((
-  'about would there which pourquoi comment faire alors est-ce quand avoir cette votre notre aussi toujours encore ' +
+  'about would there which pourquoi comment faire alors quand avoir cette votre notre aussi toujours encore ' +
   'maintenant please could should their these those where while after before because fichier file files ' +
   'again being cannot other through really thing things using still doing think though dans pour avec sans sont ' +
   'plus vous nous elle elles leur leurs mais donc ainsi depuis entre très tout tous toute toutes faut peut ' +
@@ -57,109 +57,116 @@ function favWord(prompts) {
   return best;
 }
 
+function accumulate(usage) {
+  const acc = {
+    tokens: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0, thinking: 0, total: 0 },
+    byHour: Array(24).fill(0), byWeekday: Array(7).fill(0), heatmap: {},
+    sessions: new Set(), files: new Set(), projects: new Map(), models: new Map(),
+    tools: new Map(), skills: new Map(), mcp: new Map(), agents: 0, webSearches: 0, night: 0,
+  };
+  for (const r of usage) addUsage(acc, r);
+  return acc;
+}
+
+function addUsage(acc, r) {
+  for (const k of ['input', 'output', 'cacheWrite', 'cacheRead', 'thinking']) acc.tokens[k] += r[k];
+  const t = total(r);
+  acc.tokens.total += t;
+  const hour = r.ts.getHours();
+  acc.byHour[hour]++;
+  acc.byWeekday[(r.ts.getDay() + 6) % 7]++;
+  if (hour <= NIGHT_END_HOUR) acc.night++;
+  const day = dayKey(r.ts);
+  acc.heatmap[day] = (acc.heatmap[day] ?? 0) + t;
+  acc.sessions.add(r.sessionId);
+  r.files.forEach((f) => acc.files.add(f));
+  if (r.model) bump(acc.models, r.model, t);
+  if (r.cwd) {
+    const name = path.basename(r.cwd);
+    const p = acc.projects.get(name) ?? { name, tokens: 0, sessions: new Set() };
+    p.tokens += t;
+    p.sessions.add(r.sessionId);
+    acc.projects.set(name, p);
+  }
+  const servers = new Set(r.tools.map((n) => MCP_RE.exec(n)?.[1]).filter(Boolean));
+  if (r.mcpServer) servers.add(r.mcpServer);
+  servers.forEach((s) => bump(acc.mcp, s));
+  if (r.skill) bump(acc.skills, r.skill);
+  for (const name of r.tools) {
+    bump(acc.tools, name);
+    if (name === 'Agent' || name === 'Task') acc.agents++;
+    if (name === 'WebSearch') acc.webSearches++;
+  }
+}
+
+function coverageOf(days, year) {
+  if (!days.length) return null;
+  const [from, to] = [days[0], days.at(-1)];
+  return { from, to, days: dayNum(to) - dayNum(from) + 1, partial: from > `${year}-01-${pad(PARTIAL_AFTER_DAY)}` };
+}
+
+function costAndLines(costs, sessions) {
+  if (!costs.length) return { cost: null, lines: null };
+  const sum = (k) => costs.reduce((a, c) => a + c[k], 0);
+  const covered = new Set(costs.map((c) => c.sessionId).filter((id) => sessions.has(id)));
+  return {
+    cost: { usd: sum('usd'), sessionsCovered: covered.size, sessionsTotal: sessions.size },
+    lines: { added: sum('linesAdded'), removed: sum('linesRemoved') },
+  };
+}
+
+function promptStats(prompts) {
+  const slash = new Map();
+  for (const p of prompts) if (p.slash) bump(slash, p.slash);
+  return { count: prompts.length, topSlash: topCounts(slash), favWord: favWord(prompts) };
+}
+
+function topProjects(projects) {
+  return [...projects.values()]
+    .map((p) => ({ name: p.name, tokens: p.tokens, sessions: p.sessions.size }))
+    .sort((a, b) => b.tokens - a.tokens)
+    .slice(0, TOP_PROJECTS);
+}
+
+function modelShares(models, totalTokens) {
+  return [...models]
+    .map(([name, t]) => ({ name, tokens: t, share: totalTokens ? t / totalTokens : 0 }))
+    .sort((a, b) => b.tokens - a.tokens);
+}
+
 export function computeStats(records, { year, lang, now }) {
   const usage = records.filter((r) => r.kind === 'usage');
-  const prompts = records.filter((r) => r.kind === 'prompt');
-  const costs = records.filter((r) => r.kind === 'cost');
-
-  const tokens = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0, thinking: 0, total: 0 };
-  const byHour = Array(24).fill(0);
-  const byWeekday = Array(7).fill(0);
-  const heatmap = {};
-  const sessions = new Set();
-  const files = new Set();
-  const projects = new Map();
-  const models = new Map();
-  const tools = new Map();
-  const skills = new Map();
-  const mcp = new Map();
-  let agents = 0;
-  let webSearches = 0;
-  let night = 0;
-
-  for (const r of usage) {
-    for (const k of ['input', 'output', 'cacheWrite', 'cacheRead', 'thinking']) tokens[k] += r[k];
-    const t = total(r);
-    tokens.total += t;
-    const hour = r.ts.getHours();
-    byHour[hour]++;
-    byWeekday[(r.ts.getDay() + 6) % 7]++;
-    if (hour <= NIGHT_END_HOUR) night++;
-    const day = dayKey(r.ts);
-    heatmap[day] = (heatmap[day] ?? 0) + t;
-    sessions.add(r.sessionId);
-    r.files.forEach((f) => files.add(f));
-    if (r.model) bump(models, r.model, t);
-    if (r.cwd) {
-      const name = path.basename(r.cwd);
-      const p = projects.get(name) ?? { name, tokens: 0, sessions: new Set() };
-      p.tokens += t;
-      p.sessions.add(r.sessionId);
-      projects.set(name, p);
-    }
-    const servers = new Set(r.tools.map((n) => MCP_RE.exec(n)?.[1]).filter(Boolean));
-    if (r.mcpServer) servers.add(r.mcpServer);
-    servers.forEach((s) => bump(mcp, s));
-    if (r.skill) bump(skills, r.skill);
-    for (const name of r.tools) {
-      bump(tools, name);
-      if (name === 'Agent' || name === 'Task') agents++;
-      if (name === 'WebSearch') webSearches++;
-    }
-  }
-
-  const days = Object.keys(heatmap).sort();
-  const first = days[0] ?? null;
-  const last = days.at(-1) ?? null;
-  const costSessions = new Set(costs.map((c) => c.sessionId));
+  const acc = accumulate(usage);
+  const days = Object.keys(acc.heatmap).sort();
 
   const stats = {
     schema: 1,
     year,
     lang,
     generatedAt: (now ?? new Date()).toISOString(),
-    coverage: first && {
-      from: first,
-      to: last,
-      days: dayNum(last) - dayNum(first) + 1,
-      partial: first > `${year}-01-${pad(PARTIAL_AFTER_DAY)}`,
-    },
+    coverage: coverageOf(days, year),
     activeDays: days.length,
-    sessions: sessions.size,
-    tokens,
-    cost: costs.length
-      ? { usd: costs.reduce((a, c) => a + c.usd, 0), sessionsCovered: costSessions.size, sessionsTotal: sessions.size }
-      : null,
-    lines: costs.length
-      ? { added: costs.reduce((a, c) => a + c.linesAdded, 0), removed: costs.reduce((a, c) => a + c.linesRemoved, 0) }
-      : null,
-    filesTouched: files.size,
-    projects: [...projects.values()]
-      .map((p) => ({ name: p.name, tokens: p.tokens, sessions: p.sessions.size }))
-      .sort((a, b) => b.tokens - a.tokens)
-      .slice(0, TOP_PROJECTS),
-    models: [...models]
-      .map(([name, t]) => ({ name, tokens: t, share: tokens.total ? t / tokens.total : 0 }))
-      .sort((a, b) => b.tokens - a.tokens),
-    tools: topCounts(tools),
-    skills: skills.size ? topCounts(skills) : null,
-    mcpServers: mcp.size ? topCounts(mcp) : null,
-    agents,
-    webSearches,
+    sessions: acc.sessions.size,
+    tokens: acc.tokens,
+    ...costAndLines(records.filter((r) => r.kind === 'cost'), acc.sessions),
+    filesTouched: acc.files.size,
+    projects: topProjects(acc.projects),
+    models: modelShares(acc.models, acc.tokens.total),
+    tools: topCounts(acc.tools),
+    skills: acc.skills.size ? topCounts(acc.skills) : null,
+    mcpServers: acc.mcp.size ? topCounts(acc.mcp) : null,
+    agents: acc.agents,
+    webSearches: acc.webSearches,
     rhythm: {
-      byHour,
-      byWeekday,
-      peakHour: argmax(byHour),
-      favWeekday: argmax(byWeekday),
-      nightShare: usage.length ? night / usage.length : 0,
+      byHour: acc.byHour,
+      byWeekday: acc.byWeekday,
+      peakHour: argmax(acc.byHour),
+      favWeekday: argmax(acc.byWeekday),
+      nightShare: usage.length ? acc.night / usage.length : 0,
     },
-    heatmap,
+    heatmap: acc.heatmap,
     streak: longestStreak(days),
-    prompts: {
-      count: prompts.length,
-      topSlash: topCounts(prompts.reduce((m, p) => (p.slash && bump(m, p.slash), m), new Map())),
-      favWord: favWord(prompts),
-    },
+    prompts: promptStats(records.filter((r) => r.kind === 'prompt')),
     persona: 'balanced',
     previous: null,
   };
