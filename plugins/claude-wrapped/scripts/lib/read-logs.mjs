@@ -7,6 +7,7 @@ const SLASH_RE = /^<command-name>\/?([^<\s]+)<\/command-name>/;
 const MCP_RE = /^mcp__(.+?)__/;
 
 function* walk(dir) {
+  if (!fs.existsSync(dir)) return; // fresh install: no projects dir yet
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) yield* walk(p);
@@ -18,7 +19,7 @@ async function* lines(file) {
   const rl = readline.createInterface({ input: fs.createReadStream(file), crlfDelay: Infinity });
   for await (const line of rl) {
     if (!line) continue;
-    try { yield JSON.parse(line); } catch { /* truncated or corrupt line: skip */ }
+    try { const o = JSON.parse(line); if (o && typeof o === 'object') yield o; } catch { /* truncated or corrupt line: skip */ }
   }
 }
 

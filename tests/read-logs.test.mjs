@@ -24,6 +24,14 @@ test('dedupes the same response across files', () => {
 
 test('skips malformed lines', async () => {
   await assert.doesNotReject(readRecords(dir, win));
+  // fixture holds a truncated line, `null` and `42`; neighbours must survive
+  assert.equal(m1.output, 448);
+  assert.ok(recs.some((r) => r.kind === 'prompt' && r.text === 'fix the bug please'));
+  assert.equal(recs.filter((r) => r.kind === 'cost').length, 1);
+});
+
+test('returns empty array when projects dir is missing', async () => {
+  assert.deepEqual(await readRecords(path.join(dir, 'nope'), win), []);
 });
 
 test('drops records outside the year window', () => {
