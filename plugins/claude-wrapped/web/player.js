@@ -2,6 +2,7 @@
 // Exposes window.WRAPPED_STATE = { publicMode } for the export code (Task 7).
 const SLIDE_SECONDS = 6;
 const HOLD_MS = 220;
+const MAX_DT = 0.1; // seconds; a hidden tab resumes without skipping slides
 const PROGRESS = { y: 52, h: 10, gap: 12 };
 const STAGE_GAP = 28; // body gap + breathing room under the controls
 
@@ -67,12 +68,15 @@ function fitCanvas(canvas) {
 }
 
 // tap = left/right half, hold = pause while pressed, ←/→ navigate, space toggles pause
-function bindInput(canvas, { go, togglePause, setPaused }) {
+function bindInput(canvas, { go, togglePause, setPaused, isPaused }) {
   let holdTimer = null;
   let held = false;
-  const release = () => { clearTimeout(holdTimer); if (held) setPaused(false); };
-  canvas.addEventListener('pointerdown', () => {
+  let pausedBefore = false;
+  const release = () => { clearTimeout(holdTimer); if (held) setPaused(pausedBefore); };
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId); // release outside the canvas still ends the hold
     held = false;
+    pausedBefore = isPaused();
     holdTimer = setTimeout(() => { held = true; setPaused(true); }, HOLD_MS);
   });
   canvas.addEventListener('pointerup', (e) => {
@@ -83,6 +87,7 @@ function bindInput(canvas, { go, togglePause, setPaused }) {
   });
   canvas.addEventListener('pointercancel', release);
   window.addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return; // leave browser shortcuts alone
     if (e.key === 'ArrowRight') go(1);
     else if (e.key === 'ArrowLeft') go(-1);
     else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
@@ -133,7 +138,7 @@ function startPlayer() {
   const fit = () => { st.scale = fitCanvas(canvas); st.dirty = true; };
 
   function frame(now) {
-    const dt = st.last === null ? 0 : (now - st.last) / 1000;
+    const dt = st.last === null ? 0 : Math.min(MAX_DT, (now - st.last) / 1000);
     st.last = now;
     const reduced = motion.matches;
     if (!st.paused && !reduced) st.elapsed += dt;
@@ -145,7 +150,7 @@ function startPlayer() {
     requestAnimationFrame(frame);
   }
 
-  bindInput(canvas, { go, togglePause: () => setPaused(!st.paused), setPaused });
+  bindInput(canvas, { go, togglePause: () => setPaused(!st.paused), setPaused, isPaused: () => st.paused });
   window.addEventListener('resize', fit);
   motion.addEventListener('change', () => { st.dirty = true; });
 

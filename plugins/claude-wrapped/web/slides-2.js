@@ -79,11 +79,11 @@ function drawArrow(ctx, x, y, size, up) {
 
 function drawVersus(s, area) {
   const { ctx, L, pal, stats, fmt } = s;
-  const prev = stats.previous;
+  const prev = stats.previous || {};
   const rows = VERSUS_ROWS.map(([key, get]) => ({ key, now: get(stats), before: get(prev) }))
-    .filter((r) => r.now > 0 && r.before > 0).slice(0, s.format === 'post' ? 4 : 6);
-  const gapDays = Math.abs((stats.coverage?.days || 0) - (prev.coverage?.days || 0));
-  const note = gapDays > COVERAGE_GAP_DAYS ? label(s, 'label.coverageDiff', { a: stats.coverage.days, b: prev.coverage.days }) : '';
+    .filter((r) => r.now > 0).slice(0, s.format === 'post' ? 4 : 6);
+  const [a, b] = [stats.coverage?.days, prev.coverage?.days];
+  const note = Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) > COVERAGE_GAP_DAYS ? label(s, 'label.coverageDiff', { a, b }) : '';
   const notePx = s.format === 'post' ? 26 : 34;
   const rowH = (area.h - (note ? notePx * 1.6 : 0)) / Math.max(1, rows.length);
   const px = Math.min(44, Math.round(rowH * 0.5));
@@ -93,6 +93,7 @@ function drawVersus(s, area) {
     ctx.globalAlpha = prog(s.t, 0.3 + i * 0.08, 0.4);
     textLine(s, capFirst(label(s, r.key)), y, px, { font: CAP_FONT, maxW: w * 0.42 });
     textLine(s, fmt.big(r.now), y, px, { x: L.M + w * 0.45, maxW: w * 0.27 });
+    if (!(r.before > 0)) return; // no previous value: no arrow, no ratio
     const up = r.now >= r.before;
     ctx.fillStyle = up ? pal.accent : pal.ink;
     drawArrow(ctx, L.M + w * 0.74, y + px * 0.1, px * 0.8, up);
@@ -177,14 +178,15 @@ Object.assign(SLIDE_DRAW, {
       const sep = s.lang === 'fr' ? ' : ' : ': ';
       if (!s.publicMode && p.favWord) y = textLine(s, `${label(s, 'label.favWord')}${sep}${quote(p.favWord)}`, y, s.L.unitPx * 0.75, { font: CAP_FONT }) + 16;
       const slash = (p.topSlash || []).slice(0, 3);
-      if (slash.length) drawBars(s, slash.map((x) => ({ name: x.name, value: x.count, text: fmt.int(x.count) })), { y, h: area.y + area.h - y });
+      if (slash.length) drawBars(s, slash.map((x) => ({ name: `/${String(x.name).replace(/^\/+/, '')}`, value: x.count, text: fmt.int(x.count) })), { y, h: area.y + area.h - y });
     });
   },
   versus(s) {
     const { stats, fmt } = s;
+    const prevTotal = stats.previous?.tokens?.total;
     chartSlide(s, {
       kicker: label(s, 'slide.versus'),
-      ...counted(s, stats.tokens.total / stats.previous.tokens.total, fmt.ratio),
+      ...(prevTotal > 0 ? counted(s, stats.tokens.total / prevTotal, fmt.ratio) : { hero: '' }),
       unit: label(s, 'unit.tokens'),
     }, (area) => drawVersus(s, area));
   },
