@@ -151,6 +151,7 @@ function topProjects(projects) {
 
 function modelShares(models, totalTokens) {
   return [...models]
+    .filter(([, t]) => t > 0) // zero-token entries (imports, placeholders) are not models you used
     .map(([name, t]) => ({ name, tokens: t, share: totalTokens ? t / totalTokens : 0 }))
     .sort((a, b) => b.tokens - a.tokens);
 }

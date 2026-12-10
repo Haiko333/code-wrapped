@@ -143,3 +143,9 @@ test('attributes each session to its launch dir and disambiguates same-named dir
   assert.equal(s.projects[0].tokens, 2 * (100 + 2 + 3 + 4)); // both records, subdir included
   assert.equal(s.projects[0].sessions, 1);
 });
+
+test('models with zero tokens are left out', () => {
+  const zero = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0, thinking: 0 };
+  const s = computeStats([u(L(2026, 2, 1), { model: 'a' }), u(L(2026, 2, 1), { model: 'cursor-import', ...zero })], OPTS);
+  assert.deepEqual(s.models.map((m) => m.name), ['a']);
+});

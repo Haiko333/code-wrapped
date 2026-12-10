@@ -95,3 +95,7 @@ test('skips files last written before the window and out-of-window prompts and c
   const root = writeLog([...old, { type: 'cost-state', sessionId: 'x', totalCostUSD: 3, startTime: Date.UTC(2025, 4, 1) }, user('n2', 'kept')]);
   assert.deepEqual((await readRecords(root, win)).map((r) => r.text), ['kept']);
 });
+
+test('ignores synthetic assistant messages', () => {
+  assert.ok(!usage.some((r) => r.model === '<synthetic>'));
+});
