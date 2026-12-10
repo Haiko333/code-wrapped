@@ -1,0 +1,9 @@
+{
+  "name": "code-wrapped",
+  "version": "0.1.0",
+  "description": "Your year in Claude Code as animated stories, with PNG and video export (fr/en)",
+  "author": { "name": "Haiko333" },
+  "license": "MIT",
+  "homepage": "https://github.com/Haiko333/code-wrapped",
+  "repository": "https://github.com/Haiko333/code-wrapped"
+}

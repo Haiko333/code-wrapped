@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickPersona } from '../plugins/claude-wrapped/scripts/lib/persona.mjs';
+import { pickPersona } from '../plugins/code-wrapped/scripts/lib/persona.mjs';
 
 const base = {
   sessions: 10, agents: 0, webSearches: 0, lines: null, mcpServers: null,

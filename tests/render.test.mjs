@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LABELS, PERSONAS, CAPTIONS } from '../plugins/claude-wrapped/scripts/lib/i18n-texts.mjs';
-import { SLIDE_IDS, visibleSlides, defaultCaption, personaText, equivalence, t } from '../plugins/claude-wrapped/scripts/lib/i18n.mjs';
-import { renderPage } from '../plugins/claude-wrapped/scripts/lib/render.mjs';
-import { computeStats } from '../plugins/claude-wrapped/scripts/lib/stats.mjs';
-import { toolName } from '../plugins/claude-wrapped/scripts/lib/i18n.mjs';
-import { demoStats } from '../plugins/claude-wrapped/scripts/lib/demo.mjs';
+import { LABELS, PERSONAS, CAPTIONS } from '../plugins/code-wrapped/scripts/lib/i18n-texts.mjs';
+import { SLIDE_IDS, visibleSlides, defaultCaption, personaText, equivalence, t } from '../plugins/code-wrapped/scripts/lib/i18n.mjs';
+import { renderPage } from '../plugins/code-wrapped/scripts/lib/render.mjs';
+import { computeStats } from '../plugins/code-wrapped/scripts/lib/stats.mjs';
+import { toolName } from '../plugins/code-wrapped/scripts/lib/i18n.mjs';
+import { demoStats } from '../plugins/code-wrapped/scripts/lib/demo.mjs';
 
 const wrapped = (html) => JSON.parse(/window\.WRAPPED = (.*?);\n/s.exec(html)[1]);
 const keys = (o) => Object.keys(o).sort();

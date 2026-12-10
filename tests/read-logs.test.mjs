@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readRecords } from '../plugins/claude-wrapped/scripts/lib/read-logs.mjs';
+import { readRecords } from '../plugins/code-wrapped/scripts/lib/read-logs.mjs';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'projects');
 const win = { from: new Date(2026, 0, 1), to: new Date(2026, 11, 31, 23, 59, 59, 999) };

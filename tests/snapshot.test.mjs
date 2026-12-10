@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { toSnapshot, loadSnapshot, saveSnapshot, compare } from '../plugins/claude-wrapped/scripts/lib/snapshot.mjs';
-import { demoStats } from '../plugins/claude-wrapped/scripts/lib/demo.mjs';
-import { computeStats } from '../plugins/claude-wrapped/scripts/lib/stats.mjs';
+import { toSnapshot, loadSnapshot, saveSnapshot, compare } from '../plugins/code-wrapped/scripts/lib/snapshot.mjs';
+import { demoStats } from '../plugins/code-wrapped/scripts/lib/demo.mjs';
+import { computeStats } from '../plugins/code-wrapped/scripts/lib/stats.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'wrapped-snap-'));
 const withUsage = (s, days, total) => ({ ...s, coverage: { ...s.coverage, days }, tokens: { ...s.tokens, total } });

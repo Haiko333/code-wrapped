@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const CLI = path.resolve('plugins/claude-wrapped/scripts/wrapped.mjs');
+const CLI = path.resolve('plugins/code-wrapped/scripts/wrapped.mjs');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'wrapped-cli-'));
 const run = (args, configDir = tmp()) =>
   spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env: { ...process.env, CLAUDE_CONFIG_DIR: configDir } });

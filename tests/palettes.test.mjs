@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { SLIDE_IDS } from '../plugins/claude-wrapped/scripts/lib/i18n.mjs';
+import { SLIDE_IDS } from '../plugins/code-wrapped/scripts/lib/i18n.mjs';
 
-const src = fs.readFileSync(new URL('../plugins/claude-wrapped/web/palettes.js', import.meta.url), 'utf8');
+const src = fs.readFileSync(new URL('../plugins/code-wrapped/web/palettes.js', import.meta.url), 'utf8');
 const sandbox = {};
 vm.runInNewContext(src, sandbox);
 const PALETTES = JSON.parse(JSON.stringify(sandbox.PALETTES)); // out of the vm realm for deepEqual

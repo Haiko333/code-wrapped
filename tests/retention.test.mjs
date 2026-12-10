@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkRetention } from '../plugins/claude-wrapped/scripts/lib/retention.mjs';
-import { configDir, outDir } from '../plugins/claude-wrapped/scripts/lib/paths.mjs';
+import { checkRetention } from '../plugins/code-wrapped/scripts/lib/retention.mjs';
+import { configDir, outDir } from '../plugins/code-wrapped/scripts/lib/paths.mjs';
 
 function settingsWith(content) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wrapped-ret-'));

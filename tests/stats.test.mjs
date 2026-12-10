@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeStats } from '../plugins/claude-wrapped/scripts/lib/stats.mjs';
+import { computeStats } from '../plugins/code-wrapped/scripts/lib/stats.mjs';
 
 const OPTS = { year: 2026, lang: 'en', now: new Date('2026-12-10T10:00:00Z') };
 const u = (iso, o = {}) => ({

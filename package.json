@@ -1,5 +1,5 @@
 {
-  "name": "claude-wrapped",
+  "name": "code-wrapped",
   "version": "0.1.0",
   "private": true,
   "type": "module",
