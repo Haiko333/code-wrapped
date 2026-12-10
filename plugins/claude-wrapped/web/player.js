@@ -44,13 +44,14 @@ function buildControls(W, lang, handlers) {
   play.addEventListener('click', handlers.onPlayPause);
   const images = makeButton('btn-images', l['btn.images'], l['btn.images']);
   const video = makeButton('btn-video', l['btn.video'], l['btn.video']);
-  images.disabled = true;
+  images.disabled = true; // enabled by initExport (export.js) when present
   video.disabled = true;
   const langTag = document.createElement('span');
   langTag.className = 'lang';
   langTag.setAttribute('aria-label', `${l['btn.lang']} ${lang.toUpperCase()}`);
   langTag.textContent = lang.toUpperCase();
   box.replaceChildren(play, pub, images, video, langTag);
+  if (typeof initExport === 'function') initExport();
   return { setPaused: (p) => { const t = p ? l['btn.play'] : l['btn.pause']; play.textContent = t; play.setAttribute('aria-label', t); } };
 }
 
