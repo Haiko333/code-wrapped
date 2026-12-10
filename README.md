@@ -44,8 +44,9 @@ The page has buttons to export every slide as PNG (1080x1920 story and 1080x1080
 
 ## Privacy
 
-- Nothing leaves your machine: logs are read from `~/.claude/projects` (or `$CLAUDE_CONFIG_DIR`), output is a single local HTML file.
-- Claude only sees `stats.json` to write captions, and is told never to name a project, client, branch or path.
+- No third-party service, nothing uploaded by the plugin: logs are read from `~/.claude/projects` (or `$CLAUDE_CONFIG_DIR`), output is a single local HTML file.
+- To write the captions, Claude reads `stats.json` in your session like any other file, so its content goes to your model provider as session context. Claude is told never to name a project, client, branch or path.
+- Cost and lines of code are minimums (only sessions that recorded a total count) and belong to the year each session started.
 - A yearly snapshot is saved to `~/.claude/wrapped/<year>.json` so next year's edition can compare with it. A re-run that covers fewer days or tokens does not overwrite it unless you pass `--force`.
 
 ## Keep a full year of logs
