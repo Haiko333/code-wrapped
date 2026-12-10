@@ -2,7 +2,7 @@
 export const LABELS = {
   en: {
     'page.title': 'Claude Code Wrapped {year}',
-    'btn.images': 'Images', 'btn.video': 'Video', 'export.hint': 'Exports are public: project names hidden', 'export.progress': 'Video… {i}/{n}', 'export.cancel': 'Cancel', 'export.unsupported': 'Video export is not supported by this browser', 'btn.public': 'Public mode', 'btn.play': 'Play', 'btn.pause': 'Pause',
+    'btn.images': 'Images', 'btn.video': 'Video', 'export.hint': 'Exports are public: project names hidden', 'export.progress': 'Video… {i}/{n}', 'export.cancel': 'Cancel', 'export.failed': 'Export failed, please try again', 'export.unsupported': 'Video export is not supported by this browser', 'btn.public': 'Public mode', 'btn.play': 'Play', 'btn.pause': 'Pause',
     'slide.intro': 'Your year', 'slide.tokens': 'Tokens', 'slide.cost': 'Cost', 'slide.code': 'Code',
     'slide.projects': 'Projects', 'slide.model': 'Top model', 'slide.tools': 'Tools', 'slide.rhythm': 'Rhythm',
     'slide.streak': 'Streak', 'slide.persona': 'Your persona', 'slide.prompts': 'Prompts', 'slide.versus': 'Versus last year',
@@ -21,7 +21,7 @@ export const LABELS = {
   },
   fr: {
     'page.title': 'Claude Code Wrapped {year}',
-    'btn.images': 'Images', 'btn.video': 'Vidéo', 'export.hint': 'Les exports sont publics : noms de projets masqués', 'export.progress': 'Vidéo… {i}/{n}', 'export.cancel': 'Annuler', 'export.unsupported': "L'export vidéo n'est pas pris en charge par ce navigateur", 'btn.public': 'Mode public', 'btn.play': 'Lecture', 'btn.pause': 'Pause',
+    'btn.images': 'Images', 'btn.video': 'Vidéo', 'export.hint': 'Les exports sont publics : noms de projets masqués', 'export.progress': 'Vidéo… {i}/{n}', 'export.cancel': 'Annuler', 'export.failed': "L'export a échoué, réessaie", 'export.unsupported': "L'export vidéo n'est pas pris en charge par ce navigateur", 'btn.public': 'Mode public', 'btn.play': 'Lecture', 'btn.pause': 'Pause',
     'slide.intro': 'Ton année', 'slide.tokens': 'Tokens', 'slide.cost': 'Coût', 'slide.code': 'Code',
     'slide.projects': 'Projets', 'slide.model': 'Modèle favori', 'slide.tools': 'Outils', 'slide.rhythm': 'Rythme',
     'slide.streak': 'Série', 'slide.persona': 'Ton persona', 'slide.prompts': 'Prompts', 'slide.versus': 'Face à l’an dernier',

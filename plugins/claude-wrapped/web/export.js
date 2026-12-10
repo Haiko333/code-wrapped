@@ -7,7 +7,7 @@ const VIDEO_FPS = 30;
 const VIDEO_MIMES = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'];
 const EXPORT_SIZES = { story: [1080, 1920], post: [1080, 1080] };
 
-const exportState = { running: false, cancelled: false };
+const exportState = { running: false, cancelled: false, raf: 0 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const exportOpts = () => ({ publicMode: window.WRAPPED_STATE.exportPrivate !== true, lang: document.documentElement.lang || window.WRAPPED.stats.lang || 'en' });
@@ -91,13 +91,31 @@ function showProgress(label, i, n, onCancel) {
   el.firstChild.textContent = label.replace('{i}', i).replace('{n}', n);
 }
 
+function showNote(text) {
+  let el = document.getElementById('export-note');
+  if (!el) {
+    el = document.createElement('span');
+    el.id = 'export-note';
+    el.setAttribute('role', 'status');
+    document.getElementById('controls').appendChild(el);
+  }
+  el.textContent = text;
+}
+
 const hideProgress = () => document.getElementById('export-progress')?.remove();
 
 // Resolves when all slides have been drawn for VIDEO_SLIDE_S each, or when cancelled.
 function playSlides(ctx, W, opts) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const start = performance.now();
     const frame = (now) => {
+      try {
+        step(now);
+      } catch (e) {
+        reject(e);
+      }
+    };
+    const step = (now) => {
       const elapsed = (now - start) / 1000;
       const index = Math.floor(elapsed / VIDEO_SLIDE_S);
       if (exportState.cancelled || index >= W.slides.length) return resolve();
@@ -105,9 +123,9 @@ function playSlides(ctx, W, opts) {
       drawSlide(ctx, W.slides[index], t, 'story', opts);
       if (typeof drawProgress === 'function') drawProgress(ctx, W.slides, index, t / VIDEO_SLIDE_S);
       showProgress(W.labels['export.progress'], index + 1, W.slides.length, () => { exportState.cancelled = true; });
-      requestAnimationFrame(frame);
+      exportState.raf = requestAnimationFrame(frame);
     };
-    requestAnimationFrame(frame);
+    exportState.raf = requestAnimationFrame(frame);
   });
 }
 
@@ -115,6 +133,8 @@ async function exportVideo() {
   if (exportState.running || !videoSupported()) return;
   setExporting(true);
   exportState.cancelled = false;
+  let rec = null;
+  let stream = null;
   try {
     await document.fonts.ready;
     const W = window.WRAPPED;
@@ -122,12 +142,14 @@ async function exportVideo() {
     const canvas = makeCanvas('story');
     const ctx = canvas.getContext('2d');
     drawSlide(ctx, W.slides[0], 0, 'story', exportOpts()); // paint before capture starts
-    const rec = new MediaRecorder(canvas.captureStream(VIDEO_FPS), { mimeType: mime });
+    stream = canvas.captureStream(VIDEO_FPS);
+    rec = new MediaRecorder(stream, { mimeType: mime });
+    const failed = new Promise((_, reject) => { rec.onerror = (e) => reject(e.error || new Error('recorder error')); });
     const chunks = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const stopped = new Promise((r) => { rec.onstop = r; });
     rec.start(1000);
-    await playSlides(ctx, W, exportOpts());
+    await Promise.race([playSlides(ctx, W, exportOpts()), failed]);
     rec.stop();
     await stopped;
     if (!exportState.cancelled) {
@@ -135,8 +157,22 @@ async function exportVideo() {
       download(new Blob(chunks, { type: mime.split(';')[0] }), `wrapped-${exportYear()}.${ext}`);
     }
   } finally {
+    cancelAnimationFrame(exportState.raf);
+    if (rec && rec.state !== 'inactive') rec.stop();
+    stream?.getTracks().forEach((t) => t.stop());
     hideProgress();
     setExporting(false);
+  }
+}
+
+// Runs an export; a failure becomes a visible message instead of a silent console error.
+async function runExport(fn) {
+  document.getElementById('export-note')?.remove();
+  try {
+    await fn();
+  } catch (e) {
+    console.error(e);
+    showNote(window.WRAPPED.labels['export.failed']);
   }
 }
 
@@ -146,14 +182,15 @@ function initExport() {
   const images = document.getElementById('btn-images');
   const video = document.getElementById('btn-video');
   for (const b of [images, video]) {
-    b.disabled = false;
+    b.disabled = exportState.running;
     b.title = l['export.hint'];
   }
-  images.addEventListener('click', () => exportImages('both').catch(console.error));
-  video.addEventListener('click', () => exportVideo().catch(console.error));
+  images.addEventListener('click', () => runExport(() => exportImages('both')));
+  video.addEventListener('click', () => runExport(exportVideo));
   if (!videoSupported()) {
     video.disabled = true;
     video.title = l['export.unsupported'];
     video.setAttribute('aria-label', `${l['btn.video']} — ${l['export.unsupported']}`);
+    showNote(l['export.unsupported']);
   }
 }
